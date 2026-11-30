@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet&amp;logoColor=white" alt=".NET 9">
   <img src="https://img.shields.io/badge/self--hosted-100%25%20local-16A34A" alt="self-hosted, 100 % local">
   <img src="https://img.shields.io/badge/cloud-none-16A34A" alt="no cloud">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License: Apache 2.0"></a>
 </p>
 
 <p align="center"><b>Stay in focus while you work from home.</b><br>
@@ -68,3 +69,7 @@ In Debug builds `HOMEFOCUS_DB` points the app at another database; `HOMEFOCUS_LA
 | `tests/HomeFocus.Tests` | xUnit tests for the core |
 | `extension/` | browser extension (Manifest V3). Load it unpacked from `chrome://extensions` for development |
 | `installer/` | Inno Setup installer |
+
+## License
+
+HomeFocus is licensed under the [Apache License 2.0](LICENSE).
