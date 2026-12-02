@@ -76,13 +76,16 @@ public partial class App : Application
     private void FirstRun()
     {
         var s = _services!.Settings;
+        // Debug builds never touch the Run key: not even a refresh, which would point it at bin\Debug.
         if (s.GetBool(SettingKeys.FirstRunDone, false))
         {
+#if !DEBUG
             AutoStart.Refresh();
+#endif
             return;
         }
 #if !DEBUG
-        // Autostart is on by default for installed builds; debug builds never touch the Run key.
+        // Autostart is on by default for installed builds.
         AutoStart.Set(true);
 #endif
         s.SetBool(SettingKeys.FirstRunDone, true);
