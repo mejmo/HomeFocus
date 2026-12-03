@@ -92,9 +92,14 @@
         </Border>
 
         <!-- Content -->
+        <!-- The caption strip has its own row so scrolled content never runs under the window buttons. -->
         <Grid Grid.Column="1">
-            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <ContentControl Content="{Binding Current}" Margin="32,44,32,32" Focusable="False"/>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ContentControl Content="{Binding Current}" Margin="32,4,32,32" Focusable="False"/>
             </ScrollViewer>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button Style="{StaticResource Button.Caption}" Click="Minimize_Click" ToolTip="{l:T win.minimize}">
