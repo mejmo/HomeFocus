@@ -23,6 +23,20 @@
             </StackPanel>
         </Grid>
 
+        <!-- A newer release is out -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,20" Padding="18,14"
+                Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="{l:T update.install}" Margin="8,0,0,0"
+                        Command="{Binding InstallUpdateCommand}" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="{l:T update.notes}" Command="{Binding UpdateNotesCommand}" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="{Binding UpdateBannerTitle}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{l:T update.bannerText}" Style="{StaticResource Text.Muted}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- Offer the browser extension while no browser is paired -->
         <Border Style="{StaticResource Card}" Margin="0,0,0,20" Padding="18,14"
                 Visibility="{Binding ShowWebBanner, Converter={StaticResource BoolToVis}}">

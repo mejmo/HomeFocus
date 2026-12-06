@@ -78,6 +78,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Edge\Extensions\{#ExtensionStoreId}"; Va
 
 [Run]
 Filename: "{app}\HomeFocus.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
+; Self-update from the app (/SILENT /RESTARTAPP=1): start the new version again.
+Filename: "{app}\HomeFocus.exe"; Flags: nowait; Check: RestartApp
 
 ; Tracking data in %APPDATA%\HomeFocus is kept on uninstall on purpose.
 
@@ -89,6 +91,11 @@ var
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM HomeFocus.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500);
+end;
+
+function RestartApp(): Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTAPP|0}') = '1';
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

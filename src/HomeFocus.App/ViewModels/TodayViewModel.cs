@@ -30,6 +30,9 @@ public sealed partial class TodayViewModel : PageViewModel
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private bool _canGoNext;
     [ObservableProperty] private bool _showWebBanner;
+    [ObservableProperty] private bool _showUpdateBanner;
+    [ObservableProperty] private string _updateBannerTitle = "";
+    private bool _updateHooked;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
@@ -44,6 +47,16 @@ public sealed partial class TodayViewModel : PageViewModel
         ShowWebBanner = false;
     }
 
+    [RelayCommand] private Task InstallUpdate() => AppServices.Instance.Updates?.InstallAsync() ?? Task.CompletedTask;
+    [RelayCommand] private void UpdateNotes() => AppServices.Instance.Updates?.OpenPage();
+
+    private void ReadUpdate()
+    {
+        var a = AppServices.Instance.Updates?.Available;
+        ShowUpdateBanner = a is not null;
+        UpdateBannerTitle = a is null ? "" : Loc.F("update.bannerTitle", a.Version.ToString(3));
+    }
+
     [RelayCommand] private void PrevDay() => Day = Day.AddDays(-1);
     [RelayCommand] private void NextDay() { if (Day < Today) Day = Day.AddDays(1); }
     [RelayCommand] private void GoToday() => Day = Today;
@@ -52,6 +65,12 @@ public sealed partial class TodayViewModel : PageViewModel
     {
         var s = AppServices.Instance;
         ShowWebBanner = WebTracking.ShouldOffer();
+        if (!_updateHooked && s.Updates is { } u)
+        {
+            u.Changed += (_, _) => ReadUpdate();
+            _updateHooked = true;
+        }
+        ReadUpdate();
         var d = s.Reports.GetDay(Day);
         var prev = s.Reports.GetDay(Day.AddDays(-1));
         var isToday = Day == Today;

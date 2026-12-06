@@ -1,0 +1,21 @@
+<Window x:Class="HomeFocus.App.Views.SleepWarning"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:HomeFocus.App.Localization"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        SizeToContent="Height" Width="440" ShowInTaskbar="True" Topmost="True" ShowActivated="True"
+        FontFamily="{StaticResource Font.UI}" FontSize="13.5" Foreground="{DynamicResource Brush.Text}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" Title="HomeFocus">
+    <Border Margin="20" Padding="24" CornerRadius="14" BorderThickness="1"
+            Background="{DynamicResource Brush.Card}" BorderBrush="{DynamicResource Brush.Border}" Effect="{StaticResource Shadow.Popup}">
+        <StackPanel>
+            <TextBlock Text="{l:T sleep.warnTitle}" Style="{StaticResource Text.H2}" FontSize="17" TextWrapping="Wrap"/>
+            <TextBlock x:Name="CountdownText" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,22" LineHeight="20"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{l:T sleep.skip}" Click="Skip_Click" IsCancel="True" MinWidth="80"/>
+                <Button x:Name="SnoozeButton" Click="Snooze_Click" MinWidth="80" Margin="10,0,0,0"/>
+                <Button Content="{l:T sleep.now}" Click="Now_Click" MinWidth="80" Margin="10,0,0,0" Style="{StaticResource Button.Primary}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

@@ -55,6 +55,8 @@ public partial class App : Application
         _services.Tracking.Start();
         _services.StartBridge(browser => Dispatcher.InvokeAsync(() => ApproveBrowser(browser)).Task);
         _services.StartAi();
+        _services.StartSleep();
+        _services.StartUpdates();
 
         var vm = new MainViewModel();
         _window = new MainWindow(vm);

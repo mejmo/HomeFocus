@@ -33,7 +33,7 @@ HomeFocus quietly tracks where your time goes on your Windows PC, so you can see
 
 Working from home blurs the line between work and everything else. HomeFocus shows you, honestly and without judgement, how your day really went: how much was deep work, how much was chat, and when the breaks got long.
 
-It is **fully self-hosted**. Everything runs and stays on your own computer, and **nothing is ever sent to the cloud**: no account, no telemetry, no server, no internet connection at all. The only connection is a local one on `127.0.0.1` for the optional browser extension. Your history lives in a single local file you own.
+It is **fully self-hosted**. Everything runs and stays on your own computer, and **nothing is ever sent to the cloud**: no account, no telemetry, no server. Apart from the local connection on `127.0.0.1` for the optional browser extension, the only network request is the update check, which asks GitHub for the latest release and sends none of your data (you can turn it off in Settings). Your history lives in a single local file you own.
 
 ## Features
 
@@ -42,6 +42,8 @@ It is **fully self-hosted**. Everything runs and stays on your own computer, and
 - **Categories & rules**: apps are sorted by process name (`devenv.exe`, `steam*.exe`); your own rules also apply to past history
 - **Websites**: the HomeFocus browser extension (Chrome, Edge and other Chromium browsers) reports the domain of your active tab, so browser time is split per website. It talks only to the app on `127.0.0.1`; private windows are never reported.
 - **Tray icon**: today at a glance, pause, starts quietly with Windows
+- **Bedtime sleep**: puts the PC to sleep at a set time, with a one-minute warning to postpone or skip
+- **Updates**: checks GitHub for a new release and installs it in one click
 - Light and dark theme following Windows; English and Slovak UI
 
 Data: `%LOCALAPPDATA%\HomeFocus\data.db` (SQLite).

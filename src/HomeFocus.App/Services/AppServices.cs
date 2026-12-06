@@ -58,7 +58,13 @@ public sealed class AppServices : IDisposable
     public BrowserBridge? Bridge { get; private set; }
     public AiService? Ai { get; private set; }
 
+    public SleepScheduler? Sleep { get; private set; }
+
     public void StartAi() => Ai = new AiService(this);
+    public void StartSleep() => Sleep = new SleepScheduler();
+
+    public UpdateService? Updates { get; private set; }
+    public void StartUpdates() => Updates = new UpdateService(Settings);
 
     /// <summary>Extension IDs allowed to connect: the unpacked development build and the Chrome Web Store item.</summary>
     public static readonly string[] ExtensionIds = [ExtensionInfo.DevId, ExtensionInfo.StoreId];
@@ -117,6 +123,8 @@ public sealed class AppServices : IDisposable
     {
         Bridge?.Dispose();
         Ai?.Dispose();
+        Sleep?.Dispose();
+        Updates?.Dispose();
         Tracking.Dispose();
     }
 }
@@ -133,4 +141,7 @@ public static class SettingKeys
     public const string AiPosition = "ai_position";
     public const string AiUrl = "ai_url";
     public const string AiModel = "ai_model";
+    public const string UpdateCheck = "update_check";
+    public const string SleepEnabled = "sleep_enabled";
+    public const string SleepMinute = "sleep_minute"; // minutes after midnight
 }

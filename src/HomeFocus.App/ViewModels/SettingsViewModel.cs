@@ -15,6 +15,19 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<Option<string>> ThemeOptions { get; } =
         [new(Loc.T("settings.themeSystem"), "system"), new(Loc.T("settings.themeLight"), "light"), new(Loc.T("settings.themeDark"), "dark")];
 
+    public IReadOnlyList<Option<int>> HourOptions { get; } = Enumerable.Range(0, 24).Select(h => new Option<int>(h.ToString("00"), h)).ToList();
+    public IReadOnlyList<Option<int>> MinuteOptions { get; } = Enumerable.Range(0, 12).Select(i => new Option<int>((i * 5).ToString("00"), i * 5)).ToList();
+
+    [ObservableProperty] private bool _updateCheck;
+    [ObservableProperty] private string _updateStatus = "";
+    [ObservableProperty] private bool _updateAvailable;
+    [ObservableProperty] private bool _updateIdle = true;
+    public string VersionText { get; } = Loc.F("update.version", UpdateService.Current.ToString(3));
+
+    [ObservableProperty] private bool _sleepEnabled;
+    [ObservableProperty] private Option<int>? _sleepHour;
+    [ObservableProperty] private Option<int>? _sleepMinute;
+
     [ObservableProperty] private Option<int>? _idle;
     [ObservableProperty] private Option<string>? _theme;
     [ObservableProperty] private bool _autostart;
@@ -47,6 +60,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         Theme = ThemeOptions.FirstOrDefault(o => o.Value == (s.Settings.Get(SettingKeys.Theme) ?? "system")) ?? ThemeOptions[0];
         Autostart = AutoStart.IsEnabled();
         CloseToTray = s.Settings.GetBool(SettingKeys.CloseToTray, true);
+        UpdateCheck = s.Settings.GetBool(SettingKeys.UpdateCheck, true);
+        if (s.Updates is { } u) { u.Changed -= OnUpdateChanged; u.Changed += OnUpdateChanged; }
+        ReadUpdate();
+        SleepEnabled = s.Settings.GetBool(SettingKeys.SleepEnabled, false);
+        var sleepAt = s.Settings.GetInt(SettingKeys.SleepMinute, 23 * 60);
+        SleepHour = HourOptions[sleepAt / 60 % 24];
+        SleepMinute = MinuteOptions.LastOrDefault(o => o.Value <= sleepAt % 60) ?? MinuteOptions[0];
         DbPath = s.Db.Path;
         var size = new FileInfo(s.Db.Path).Exists ? new FileInfo(s.Db.Path).Length : 0;
         if (File.Exists(s.Db.Path + "-wal")) size += new FileInfo(s.Db.Path + "-wal").Length;
@@ -88,6 +108,34 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnCloseToTrayChanged(bool value)
     {
         if (!_loading) AppServices.Instance.Settings.SetBool(SettingKeys.CloseToTray, value);
+    }
+
+    partial void OnUpdateCheckChanged(bool value) { if (!_loading) AppServices.Instance.Settings.SetBool(SettingKeys.UpdateCheck, value); }
+
+    private void OnUpdateChanged(object? sender, EventArgs e) => ReadUpdate();
+
+    private void ReadUpdate()
+    {
+        if (AppServices.Instance.Updates is not { } u) return;
+        UpdateStatus = u.Status;
+        UpdateAvailable = u.Available is not null;
+        UpdateIdle = !(u.IsChecking || u.IsInstalling);
+    }
+
+    [RelayCommand] private Task CheckUpdates() => AppServices.Instance.Updates?.CheckAsync() ?? Task.CompletedTask;
+    [RelayCommand] private Task InstallUpdate() => AppServices.Instance.Updates?.InstallAsync() ?? Task.CompletedTask;
+
+    partial void OnSleepEnabledChanged(bool value) => SaveSleep();
+    partial void OnSleepHourChanged(Option<int>? value) => SaveSleep();
+    partial void OnSleepMinuteChanged(Option<int>? value) => SaveSleep();
+
+    private void SaveSleep()
+    {
+        if (_loading || SleepHour is null || SleepMinute is null) return;
+        var s = AppServices.Instance;
+        s.Settings.SetBool(SettingKeys.SleepEnabled, SleepEnabled);
+        s.Settings.SetInt(SettingKeys.SleepMinute, SleepHour.Value * 60 + SleepMinute.Value);
+        s.Sleep?.Reload();
     }
 
     public override void OnTimer() => RefreshExtension();
