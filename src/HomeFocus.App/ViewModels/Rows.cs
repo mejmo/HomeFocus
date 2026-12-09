@@ -11,6 +11,17 @@ public sealed record AppRow(int Rank, string Name, string AppKey, string Categor
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
 }
 
+/// <summary>A paired phone in Settings.</summary>
+public sealed partial class PhoneRow(SettingsViewModel owner, string id, string name, string status)
+{
+    public string Id { get; } = id;
+    public string Name { get; } = name;
+    public string Status { get; } = status;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Unpair() => owner.Unpair(this);
+}
+
 public sealed record CategoryRow(string Name, Brush Brush, string Time, string Percent, double Fraction);
 
 public sealed record LegendItem(string Name, Brush Brush);

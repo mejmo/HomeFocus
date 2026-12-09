@@ -57,6 +57,55 @@
             </StackPanel>
         </Border>
 
+        <TextBlock Text="{l:T phones.section}" Style="{StaticResource Section}"/>
+        <Border Style="{StaticResource Card}" Padding="20,4" Margin="0,0,0,24">
+            <StackPanel>
+                <Border Style="{StaticResource Item}">
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle}" IsChecked="{Binding PhoneSyncEnabled}" VerticalAlignment="Center"
+                                  IsEnabled="{Binding PhoneSyncIdle}" AutomationProperties.Name="{l:T phones.enable}"/>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T phones.enable}" Style="{StaticResource ItemTitle}"/>
+                            <TextBlock Text="{l:T phones.enableText}" Style="{StaticResource Text.Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding PhoneSyncStatus}" Style="{StaticResource Text.Muted}" Margin="0,2,0,0"/>
+                            <DockPanel Margin="0,6,0,0" Visibility="{Binding HasPublicNetwork, Converter={StaticResource BoolToVis}}">
+                                <Button DockPanel.Dock="Right" Content="{l:T phones.networkSettings}" Command="{Binding OpenNetworkSettingsCommand}"
+                                        Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding PublicNetworkWarning}" Foreground="{DynamicResource Brush.WarnText}" FontSize="12.5"
+                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource ItemLast}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{l:T phones.add}" Command="{Binding AddPhoneCommand}" Style="{StaticResource Button.Primary}"
+                                    IsEnabled="{Binding PhoneSyncEnabled}" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="{l:T phones.paired}" Style="{StaticResource ItemTitle}"/>
+                                <TextBlock Text="{l:T phones.none}" Style="{StaticResource Text.Muted}" Margin="0,2,0,0"
+                                           Visibility="{Binding HasNoPhones, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Phones}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Content="{l:T phones.unpair}" Command="{Binding UnpairCommand}" Style="{StaticResource Button.Danger}"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="Medium"/>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Muted}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
         <TextBlock Text="{l:T ai.section}" Style="{StaticResource Section}"/>
         <Border Style="{StaticResource Card}" Padding="20,4" Margin="0,0,0,24">
             <StackPanel>

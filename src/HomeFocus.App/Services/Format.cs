@@ -19,5 +19,15 @@ public static class Format
 
     public static string Day(DateOnly d) => Capitalize(d.ToDateTime(TimeOnly.MinValue).ToString("D", HomeFocus.App.Localization.Loc.Culture));
 
+    /// <summary>"just now", "12 min ago", "3 h ago", or a date for older times.</summary>
+    public static string Ago(DateTime local)
+    {
+        var span = DateTime.Now - local;
+        return span < TimeSpan.FromMinutes(1) ? HomeFocus.App.Localization.Loc.T("ago.now")
+            : span < TimeSpan.FromHours(1) ? HomeFocus.App.Localization.Loc.F("ago.min", (int)span.TotalMinutes)
+            : span < TimeSpan.FromHours(24) ? HomeFocus.App.Localization.Loc.F("ago.hours", (int)span.TotalHours)
+            : HomeFocus.App.Localization.Loc.F("ago.date", local);
+    }
+
     public static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0], HomeFocus.App.Localization.Loc.Culture) + s[1..];
 }

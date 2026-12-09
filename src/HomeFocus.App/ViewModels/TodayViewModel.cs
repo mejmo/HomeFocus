@@ -135,17 +135,8 @@ public sealed partial class TodayViewModel : DevicePageViewModel
     {
         var phones = AppServices.Instance.Devices.GetAll().Where(x => x.Kind != HomeFocus.Core.Data.DeviceKind.Pc && !x.Revoked);
         return string.Join("   ·   ", phones.Select(p => p.LastSyncUtc is { } t
-            ? Loc.F("today.phoneSynced", p.Name, Ago(t.ToLocalTime()))
+            ? Loc.F("today.phoneSynced", p.Name, Format.Ago(t.ToLocalTime()))
             : Loc.F("today.phoneNever", p.Name)));
-    }
-
-    private static string Ago(DateTime local)
-    {
-        var span = DateTime.Now - local;
-        return span < TimeSpan.FromMinutes(1) ? Loc.T("ago.now")
-            : span < TimeSpan.FromHours(1) ? Loc.F("ago.min", (int)span.TotalMinutes)
-            : span < TimeSpan.FromHours(24) ? Loc.F("ago.hours", (int)span.TotalHours)
-            : Loc.F("ago.date", local);
     }
 
     public override void OnTimer()

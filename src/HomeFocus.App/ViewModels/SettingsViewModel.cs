@@ -39,6 +39,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool HasStoreLink => ExtensionInfo.StoreUrl.Length > 0;
     [ObservableProperty] private bool _showEnableWeb;
 
+    // Phones
+    [ObservableProperty] private bool _phoneSyncEnabled;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PhoneSyncIdle))] private bool _phoneSyncBusy;
+    public bool PhoneSyncIdle => !PhoneSyncBusy;
+    public bool HasPublicNetwork => PublicNetworkWarning.Length > 0;
+    public bool HasNoPhones => Phones.Count == 0;
+    [ObservableProperty] private string _phoneSyncStatus = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPublicNetwork))] private string _publicNetworkWarning = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNoPhones))] private IReadOnlyList<PhoneRow> _phones = [];
+    private bool _phonesHooked;
+
     // Automatic categories with a local Ollama model
     [ObservableProperty] private bool _aiEnabled;
     [ObservableProperty] private string _aiPosition = "";
@@ -72,6 +83,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (File.Exists(s.Db.Path + "-wal")) size += new FileInfo(s.Db.Path + "-wal").Length;
         DbInfo = Loc.F("settings.dbInfo", size / 1024.0 / 1024.0);
         RefreshExtension();
+        PhoneSyncEnabled = s.Settings.GetBool(SettingKeys.PhoneSync, false);
+        if (!_phonesHooked)
+        {
+            s.PhonesChanged += (_, _) => System.Windows.Application.Current.Dispatcher.BeginInvoke(RefreshPhones);
+            _phonesHooked = true;
+        }
+        RefreshPhones();
         AiEnabled = s.Settings.GetBool(SettingKeys.AiEnabled, false);
         AiPosition = s.Settings.Get(SettingKeys.AiPosition) ?? "";
         AiUrl = AiService.Url;
@@ -138,7 +156,96 @@ public sealed partial class SettingsViewModel : PageViewModel
         s.Sleep?.Reload();
     }
 
-    public override void OnTimer() => RefreshExtension();
+    public override void OnTimer()
+    {
+        RefreshExtension();
+        RefreshPhones();
+    }
+
+    private void RefreshPhones()
+    {
+        var s = AppServices.Instance;
+        Phones = s.Devices.GetAll()
+            .Where(d => d.Kind != HomeFocus.Core.Data.DeviceKind.Pc && !d.Revoked)
+            .Select(d => new PhoneRow(this, d.Id, d.Name, d.LastSyncUtc is { } t
+                ? Loc.F("phones.lastSync", Format.Ago(t.ToLocalTime()))
+                : Loc.T("phones.neverSynced")))
+            .ToList();
+        PhoneSyncStatus = !PhoneSyncEnabled ? Loc.T("phones.statusOff")
+            : s.PhoneSync is not { IsListening: true } ? Loc.F("phones.statusPortBusy", HomeFocus.Core.Sync.PhoneSyncServer.DefaultPort)
+            : Loc.F("phones.statusOn", HomeFocus.Core.Sync.PhoneSyncServer.DefaultPort);
+        var pub = PhoneSyncEnabled ? NetworkProfile.PublicNetworks() : [];
+        PublicNetworkWarning = pub.Count > 0 ? Loc.F("phones.publicNetwork", string.Join(", ", pub)) : "";
+    }
+
+    partial void OnPhoneSyncEnabledChanged(bool value)
+    {
+        if (_loading) return;
+        _ = value ? EnablePhoneSync() : DisablePhoneSync();
+    }
+
+    private async Task EnablePhoneSync()
+    {
+        var s = AppServices.Instance;
+        PhoneSyncBusy = true;
+        try
+        {
+            if (!SyncFirewall.Exists())
+            {
+                if (!MessageDialog.Show(Loc.T("phones.firewallTitle"), Loc.T("phones.firewallText"), Loc.T("phones.firewallAllow"), Loc.T("common.cancel"))
+                    || !await SyncFirewall.AddAsync())
+                {
+                    SetPhoneSync(false);
+                    MessageDialog.Show(Loc.T("phones.firewallTitle"), Loc.T("phones.firewallFailed"), null, Loc.T("common.close"));
+                    return;
+                }
+            }
+            s.Settings.SetBool(SettingKeys.PhoneSync, true);
+            s.StartPhoneSync();
+        }
+        finally
+        {
+            PhoneSyncBusy = false;
+            RefreshPhones();
+        }
+    }
+
+    private Task DisablePhoneSync()
+    {
+        // The firewall rule stays: nothing listens while sync is off, and removing it would ask for UAC again.
+        var s = AppServices.Instance;
+        s.Settings.SetBool(SettingKeys.PhoneSync, false);
+        s.StopPhoneSync();
+        RefreshPhones();
+        return Task.CompletedTask;
+    }
+
+    private void SetPhoneSync(bool value)
+    {
+        _loading = true;
+        PhoneSyncEnabled = value;
+        _loading = false;
+    }
+
+    [RelayCommand]
+    private void AddPhone()
+    {
+        if (AppServices.Instance.PhoneSync is not { IsListening: true }) return;
+        PairPhoneDialog.ShowFor(System.Windows.Application.Current.MainWindow);
+        RefreshPhones();
+    }
+
+    [RelayCommand]
+    private void OpenNetworkSettings() => Process.Start(new ProcessStartInfo("ms-settings:network-status") { UseShellExecute = true });
+
+    internal void Unpair(PhoneRow row)
+    {
+        if (!MessageDialog.Show(Loc.F("phones.unpairTitle", row.Name), Loc.T("phones.unpairText"), Loc.T("phones.unpair"), Loc.T("common.cancel"),
+                danger: true))
+            return;
+        AppServices.Instance.Devices.Revoke(row.Id);
+        RefreshPhones();
+    }
 
     private void RefreshExtension()
     {
