@@ -8,7 +8,8 @@ using HomeFocus.App.Services;
 
 namespace HomeFocus.App.Controls;
 
-public sealed record TimelineItem(double StartHour, double EndHour, Brush? Fill, string Tip);
+/// <param name="Phone">Drawn on the phone lane when the bar shows two lanes.</param>
+public sealed record TimelineItem(double StartHour, double EndHour, Brush? Fill, string Tip, bool Phone = false);
 
 public sealed record BarPart(Brush Fill, double Minutes);
 
@@ -79,7 +80,10 @@ public abstract class ChartBase : FrameworkElement
     }
 }
 
-/// <summary>Horizontal day timeline: colored app segments, hatched idle time and a "now" marker.</summary>
+/// <summary>
+/// Horizontal day timeline: colored app segments, hatched idle time and a "now" marker.
+/// With <see cref="Lanes"/> (two labels) the PC and the phone each get their own lane.
+/// </summary>
 public sealed class TimelineBar : ChartBase
 {
     public static readonly DependencyProperty StartHourProperty = DependencyProperty.Register(
@@ -88,51 +92,86 @@ public sealed class TimelineBar : ChartBase
     public static readonly DependencyProperty NowHourProperty = DependencyProperty.Register(
         nameof(NowHour), typeof(double?), typeof(TimelineBar), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private const double BarH = 44, LabelH = 22;
+    /// <summary>Labels of the PC lane and the phone lane; null or fewer than two means one lane.</summary>
+    public static readonly DependencyProperty LanesProperty = DependencyProperty.Register(
+        nameof(Lanes), typeof(IReadOnlyList<string>), typeof(TimelineBar),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((TimelineBar)d).UpdateHeight()));
 
-    public TimelineBar() => Height = BarH + LabelH;
+    private const double BarH = 44, LaneH = 28, LaneGap = 6, LabelH = 22;
+
+    public TimelineBar() => UpdateHeight();
 
     public double StartHour { get => (double)GetValue(StartHourProperty); set => SetValue(StartHourProperty, value); }
     public double? NowHour { get => (double?)GetValue(NowHourProperty); set => SetValue(NowHourProperty, value); }
+    public IReadOnlyList<string>? Lanes { get => (IReadOnlyList<string>?)GetValue(LanesProperty); set => SetValue(LanesProperty, value); }
 
-    private double X(double hour) => (hour - StartHour) / (24 - StartHour) * ActualWidth;
+    private bool TwoLanes => Lanes is { Count: >= 2 };
+    private double BarsH => TwoLanes ? LaneH * 2 + LaneGap : BarH;
+    private double _gutter;
+
+    private void UpdateHeight() => Height = BarsH + LabelH;
+
+    private double X(double hour) => _gutter + (hour - StartHour) / (24 - StartHour) * (ActualWidth - _gutter);
 
     protected override void OnRender(DrawingContext dc)
     {
         var w = ActualWidth;
         if (w <= 0) return;
-        var track = new RectangleGeometry(new Rect(0, 0, w, BarH), 8, 8);
-        dc.DrawGeometry(Res("Brush.Subtle"), null, track);
-        dc.PushClip(track);
-        var idle = Hatch(Res("Brush.IdleA"), Res("Brush.IdleB"));
-        foreach (var it in Items?.OfType<TimelineItem>() ?? [])
+        var muted = Res("Brush.Muted");
+        _gutter = 0;
+        if (TwoLanes)
         {
-            var x0 = X(Math.Max(it.StartHour, StartHour));
-            var x1 = X(it.EndHour);
-            if (x1 <= x0) continue;
-            dc.DrawRectangle(it.Fill ?? idle, null, new Rect(x0, 0, Math.Max(1, x1 - x0), BarH));
+            var labels = Lanes!.Take(2).Select(l => Text(l, 12, muted)).ToList();
+            _gutter = labels.Max(t => t.Width) + 12;
+            for (var i = 0; i < 2; i++)
+                dc.DrawText(labels[i], new Point(0, i * (LaneH + LaneGap) + (LaneH - labels[i].Height) / 2));
         }
-        dc.Pop();
+        if (w <= _gutter) return;
+
+        var idle = Hatch(Res("Brush.IdleA"), Res("Brush.IdleB"));
+        var items = Items?.OfType<TimelineItem>().ToList() ?? [];
+        var lanes = TwoLanes
+            ? new[] { (Top: 0.0, H: LaneH, Items: items.Where(i => !i.Phone)), (Top: LaneH + LaneGap, H: LaneH, Items: items.Where(i => i.Phone)) }
+            : new[] { (Top: 0.0, H: BarH, Items: (IEnumerable<TimelineItem>)items) };
+        foreach (var lane in lanes)
+        {
+            var track = new RectangleGeometry(new Rect(_gutter, lane.Top, w - _gutter, lane.H), TwoLanes ? 6 : 8, TwoLanes ? 6 : 8);
+            dc.DrawGeometry(Res("Brush.Subtle"), null, track);
+            dc.PushClip(track);
+            foreach (var it in lane.Items)
+            {
+                var x0 = X(Math.Max(it.StartHour, StartHour));
+                var x1 = X(it.EndHour);
+                if (x1 <= x0) continue;
+                dc.DrawRectangle(it.Fill ?? idle, null, new Rect(x0, lane.Top, Math.Max(1, x1 - x0), lane.H));
+            }
+            dc.Pop();
+        }
 
         if (NowHour is { } now && now >= StartHour)
-            dc.DrawRoundedRectangle(Res("Brush.Text"), null, new Rect(X(now) - 1, -4, 2, BarH + 8), 1, 1);
+            dc.DrawRoundedRectangle(Res("Brush.Text"), null, new Rect(X(now) - 1, -4, 2, BarsH + 8), 1, 1);
 
         var step = (24 - StartHour) > 12 ? 3 : 2;
-        var muted = Res("Brush.Muted");
         for (var h = (int)Math.Ceiling(StartHour); h <= 24; h++)
         {
             if ((h - (int)Math.Ceiling(StartHour)) % step != 0 && h != 24) continue;
             var t = Text($"{h:00}:00", 11.5, muted);
-            var x = Math.Clamp(X(h) - t.Width / 2, 0, w - t.Width);
-            dc.DrawText(t, new Point(x, BarH + 6));
+            var x = Math.Clamp(X(h) - t.Width / 2, _gutter, w - t.Width);
+            dc.DrawText(t, new Point(x, BarsH + 6));
         }
     }
 
     protected override string? HitTip(Point p)
     {
-        if (p.Y > BarH || ActualWidth <= 0) return null;
-        var hour = StartHour + p.X / ActualWidth * (24 - StartHour);
-        return Items?.OfType<TimelineItem>().LastOrDefault(i => i.StartHour <= hour && i.EndHour >= hour)?.Tip;
+        if (p.Y > BarsH || p.X < _gutter || ActualWidth <= _gutter) return null;
+        var hour = StartHour + (p.X - _gutter) / (ActualWidth - _gutter) * (24 - StartHour);
+        var items = Items?.OfType<TimelineItem>() ?? [];
+        if (TwoLanes)
+        {
+            var phone = p.Y > LaneH + LaneGap / 2;
+            items = items.Where(i => i.Phone == phone);
+        }
+        return items.LastOrDefault(i => i.StartHour <= hour && i.EndHour >= hour)?.Tip;
     }
 }
 

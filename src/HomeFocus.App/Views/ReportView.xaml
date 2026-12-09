@@ -11,6 +11,14 @@
                 <TextBlock Text="{l:T report.title}" Style="{StaticResource Text.H1}" Margin="0,2,0,0"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Border Style="{StaticResource Segmented}" Margin="0,0,12,0" Visibility="{Binding HasPhones, Converter={StaticResource BoolToVis}}"
+                        AutomationProperties.Name="{l:T device.filter}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.all}" IsChecked="{Binding IsAllDevices}" GroupName="reportDevices"/>
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.pc}" IsChecked="{Binding IsPcOnly}" GroupName="reportDevices"/>
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.phone}" IsChecked="{Binding IsPhoneOnly}" GroupName="reportDevices"/>
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource Segmented}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Segment}" Content="{l:T report.week}" IsChecked="{Binding IsWeek}" GroupName="range"/>
@@ -133,6 +141,8 @@
                                             <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppKey}"/>
                                             <TextBlock Text="{l:T rules.kindWeb}" Foreground="{DynamicResource Brush.Muted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                                                        Visibility="{Binding IsWeb, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="{l:T device.phoneTag}" Foreground="{DynamicResource Brush.Muted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPhone, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
                                         <Border Grid.Column="2" Style="{StaticResource Chip}" Background="{Binding Tint}" HorizontalAlignment="Left">
                                             <TextBlock Text="{Binding Category}" Foreground="{Binding TextBrush}" FontSize="11.5" FontWeight="SemiBold"/>

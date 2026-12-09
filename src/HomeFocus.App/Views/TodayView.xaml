@@ -11,6 +11,14 @@
                 <TextBlock Text="{Binding Title}" Style="{StaticResource Text.H1}" Margin="0,2,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <Border Style="{StaticResource Segmented}" Margin="0,0,12,0" Visibility="{Binding HasPhones, Converter={StaticResource BoolToVis}}"
+                        AutomationProperties.Name="{l:T device.filter}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.all}" IsChecked="{Binding IsAllDevices}" GroupName="todayDevices"/>
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.pc}" IsChecked="{Binding IsPcOnly}" GroupName="todayDevices"/>
+                        <RadioButton Style="{StaticResource Segment}" Content="{l:T device.phone}" IsChecked="{Binding IsPhoneOnly}" GroupName="todayDevices"/>
+                    </StackPanel>
+                </Border>
                 <Button Style="{StaticResource Button.Icon}" BorderBrush="{DynamicResource Brush.BorderStrong}" Background="{DynamicResource Brush.Card}"
                         Command="{Binding PrevDayCommand}" ToolTip="{l:T today.prev}" AutomationProperties.Name="{l:T today.prev}">
                     <c:IconView Data="{StaticResource Icon.ChevronLeft}" Width="16" Height="16"/>
@@ -108,7 +116,9 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </DockPanel>
-                <c:TimelineBar Items="{Binding Timeline}" StartHour="{Binding TimelineStart}" NowHour="{Binding NowHour}"/>
+                <c:TimelineBar Items="{Binding Timeline}" StartHour="{Binding TimelineStart}" NowHour="{Binding NowHour}" Lanes="{Binding TimelineLanes}"/>
+                <TextBlock Text="{Binding PhoneSyncText}" Style="{StaticResource Text.Muted}" Margin="0,10,0,0"
+                           Visibility="{Binding HasPhones, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
         </Border>
 
@@ -142,6 +152,8 @@
                                             <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip="{Binding AppKey}"/>
                                             <TextBlock Text="{l:T rules.kindWeb}" Foreground="{DynamicResource Brush.Muted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                                                        Visibility="{Binding IsWeb, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="{l:T device.phoneTag}" Foreground="{DynamicResource Brush.Muted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPhone, Converter={StaticResource BoolToVis}}"/>
                                             <Border Style="{StaticResource Chip}" Background="{Binding Tint}" Margin="8,0,0,0">
                                                 <TextBlock Text="{Binding Category}" Foreground="{Binding TextBrush}" FontSize="11" FontWeight="SemiBold"/>
                                             </Border>

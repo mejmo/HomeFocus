@@ -6,7 +6,7 @@ using HomeFocus.App.Services;
 
 namespace HomeFocus.App.ViewModels;
 
-public sealed partial class TodayViewModel : PageViewModel
+public sealed partial class TodayViewModel : DevicePageViewModel
 {
     [ObservableProperty] private DateOnly _day = DateOnly.FromDateTime(DateTime.Now);
     [ObservableProperty] private string _title = "";
@@ -23,6 +23,8 @@ public sealed partial class TodayViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<TimelineItem> _timeline = [];
     [ObservableProperty] private double _timelineStart = 6;
     [ObservableProperty] private double? _nowHour;
+    [ObservableProperty] private IReadOnlyList<string>? _timelineLanes;
+    [ObservableProperty] private string _phoneSyncText = "";
     [ObservableProperty] private IReadOnlyList<AppRow> _apps = [];
     [ObservableProperty] private IReadOnlyList<CategoryRow> _categories = [];
     [ObservableProperty] private IReadOnlyList<ShareItem> _shares = [];
@@ -71,8 +73,9 @@ public sealed partial class TodayViewModel : PageViewModel
             _updateHooked = true;
         }
         ReadUpdate();
-        var d = s.Reports.GetDay(Day);
-        var prev = s.Reports.GetDay(Day.AddDays(-1));
+        ReadPhones();
+        var d = s.Reports.GetDay(Day, Devices);
+        var prev = s.Reports.GetDay(Day.AddDays(-1), Devices);
         var isToday = Day == Today;
 
         Title = isToday ? Loc.T("today.title") : Day == Today.AddDays(-1) ? Loc.T("today.yesterday") : Format.Capitalize(Day.ToString("dddd", Loc.Culture));
@@ -110,9 +113,12 @@ public sealed partial class TodayViewModel : PageViewModel
         Timeline = d.Timeline.Select(t =>
         {
             var name = t.CategoryId is { } id ? s.Category(id).Name : Loc.T("common.idle");
+            var device = HasPhones ? (t.Phone ? Loc.T("device.phone") : Loc.T("device.pc")) + " · " : "";
             return new TimelineItem(H(t.StartLocal), H(t.EndLocal), t.CategoryId is { } cid ? s.Category(cid).Brush : null,
-                $"{t.StartLocal:HH:mm}–{t.EndLocal:HH:mm} · {(t.CategoryId is null ? name : $"{t.Label} · {name}")}");
+                $"{device}{t.StartLocal:HH:mm}–{t.EndLocal:HH:mm} · {(t.CategoryId is null ? name : $"{t.Label} · {name}")}", t.Phone);
         }).ToList();
+        TimelineLanes = HasPhones && Devices == HomeFocus.Core.Reports.DeviceFilter.All ? [Loc.T("device.pc"), Loc.T("device.phone")] : null;
+        PhoneSyncText = HasPhones ? SyncText() : "";
         var first = Timeline.Count > 0 ? Timeline.Min(t => t.StartHour) : 8;
         TimelineStart = Math.Max(0, Math.Min(6, Math.Floor(first)));
         NowHour = isToday ? H(DateTime.Now) : null;
@@ -122,6 +128,24 @@ public sealed partial class TodayViewModel : PageViewModel
         Shares = RowBuilder.Shares(d.Categories);
         Legend = RowBuilder.Legend();
         IsEmpty = d.Apps.Count == 0;
+    }
+
+    /// <summary>When each paired phone last synced: its data arrives in batches, not live.</summary>
+    private static string SyncText()
+    {
+        var phones = AppServices.Instance.Devices.GetAll().Where(x => x.Kind != HomeFocus.Core.Data.DeviceKind.Pc && !x.Revoked);
+        return string.Join("   ·   ", phones.Select(p => p.LastSyncUtc is { } t
+            ? Loc.F("today.phoneSynced", p.Name, Ago(t.ToLocalTime()))
+            : Loc.F("today.phoneNever", p.Name)));
+    }
+
+    private static string Ago(DateTime local)
+    {
+        var span = DateTime.Now - local;
+        return span < TimeSpan.FromMinutes(1) ? Loc.T("ago.now")
+            : span < TimeSpan.FromHours(1) ? Loc.F("ago.min", (int)span.TotalMinutes)
+            : span < TimeSpan.FromHours(24) ? Loc.F("ago.hours", (int)span.TotalHours)
+            : Loc.F("ago.date", local);
     }
 
     public override void OnTimer()

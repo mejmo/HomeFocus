@@ -6,7 +6,7 @@ using HomeFocus.App.Services;
 
 namespace HomeFocus.App.ViewModels;
 
-public sealed partial class ReportViewModel : PageViewModel
+public sealed partial class ReportViewModel : DevicePageViewModel
 {
     [ObservableProperty] private bool _isWeek = true;
     [ObservableProperty] private DateOnly _anchor = DateOnly.FromDateTime(DateTime.Now);
@@ -70,6 +70,7 @@ public sealed partial class ReportViewModel : PageViewModel
     public override void Refresh()
     {
         var s = AppServices.Instance;
+        ReadPhones();
         _loading = true;
         var keep = Filter?.Value;
         Filters = new[] { new Option<long?>(Loc.T("report.allCategories"), null) }
@@ -78,7 +79,7 @@ public sealed partial class ReportViewModel : PageViewModel
         _loading = false;
 
         var (from, to) = Range();
-        var r = s.Reports.GetRange(from, to, Filter?.Value);
+        var r = s.Reports.GetRange(from, to, Filter?.Value, Devices);
         CanGoNext = to <= Today;
         RangeText = IsWeek
             ? $"{from.ToString(Loc.T("fmt.weekStart"), Loc.Culture)} – {to.AddDays(-1).ToString(Loc.T("fmt.weekEnd"), Loc.Culture)}"

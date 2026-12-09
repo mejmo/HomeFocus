@@ -5,7 +5,7 @@ namespace HomeFocus.Core.Data;
 /// <summary>Opens the SQLite file and keeps its schema up to date.</summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 8;
+    public const int SchemaVersion = 9;
 
     private readonly string _connectionString;
 
@@ -64,6 +64,7 @@ public sealed class Database
         if (version < 6) MigrateV6(c);
         if (version < 7) MigrateV7(c);
         if (version < 8) MigrateV8(c);
+        if (version < 9) MigrateV9(c);
     }
 
     private static void CreateV1(SqliteConnection c)
@@ -224,6 +225,56 @@ public sealed class Database
         using var tx = c.BeginTransaction();
         Exec(c, "UPDATE categories SET color = CASE upper(color) WHEN '#4E79A7' THEN '#4477AA' WHEN '#76B7B2' THEN '#66CCEE' WHEN '#F28E2B' THEN '#EE7733' WHEN '#FF9DA7' THEN '#EE6677' WHEN '#B07AA1' THEN '#AA3377' WHEN '#59A14F' THEN '#CCBB44' WHEN '#EDC948' THEN '#CCBB44' WHEN '#E15759' THEN '#EE6677' WHEN '#9C755F' THEN '#0077BB' WHEN '#BAB0AC' THEN '#BBBBBB' END WHERE upper(color) IN ('#4E79A7', '#76B7B2', '#F28E2B', '#FF9DA7', '#B07AA1', '#59A14F', '#EDC948', '#E15759', '#9C755F', '#BAB0AC');", tx);
         Exec(c, "PRAGMA user_version = 8;", tx);
+        tx.Commit();
+    }
+
+    /// <summary>
+    /// v9: paired phones. Devices get pairing/sync columns (the key columns are filled by the LAN sync, phase 2),
+    /// and Android package names get default rules; they never collide with Windows process names.
+    /// </summary>
+    private static void MigrateV9(SqliteConnection c)
+    {
+        using var tx = c.BeginTransaction();
+        var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT name FROM pragma_table_info('devices');";
+            using var rd = cmd.ExecuteReader();
+            while (rd.Read()) have.Add(rd.GetString(0));
+        }
+        // a database moved back to an older version keeps its columns; adding them again would fail
+        foreach (var (col, def) in new[] {
+            ("paired_utc", "INTEGER NULL"), ("last_sync_utc", "INTEGER NULL"), ("revoked", "INTEGER NOT NULL DEFAULT 0"),
+            ("key_blob", "BLOB NULL"), ("key_prev_blob", "BLOB NULL"), ("key_epoch", "INTEGER NOT NULL DEFAULT 0"),
+            ("last_seq", "INTEGER NOT NULL DEFAULT 0") })
+            if (!have.Contains(col)) Exec(c, $"ALTER TABLE devices ADD COLUMN {col} {def};", tx);
+        Exec(c, "CREATE INDEX IF NOT EXISTS ix_activity_device ON activity_log(device_id, start_utc);", tx);
+        var packages = new (string Key, string[] Packages)[]
+        {
+            ("work", ["com.google.android.apps.docs", "com.google.android.apps.docs.editors.docs", "com.google.android.apps.docs.editors.sheets",
+                "com.google.android.apps.docs.editors.slides", "com.microsoft.office.word", "com.microsoft.office.excel",
+                "com.microsoft.office.powerpoint", "com.microsoft.office.onenote", "com.microsoft.office.officehubrow", "notion.id",
+                "com.github.android", "com.atlassian.android.jira.core", "com.figma.mirror"]),
+            ("communication", ["com.whatsapp", "org.telegram.messenger", "org.thoughtcrime.securesms", "com.google.android.gm",
+                "com.microsoft.office.outlook", "com.microsoft.teams", "com.slack", "us.zoom.videomeetings",
+                "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.viber.voip", "com.google.android.apps.tachyon"]),
+            ("entertainment", ["com.google.android.youtube", "com.netflix.mediaclient", "com.spotify.music", "tv.twitch.android.app",
+                "com.disney.disneyplus", "com.amazon.avod.thirdpartyclient", "com.google.android.apps.youtube.music"]),
+            ("social", ["com.instagram.android", "com.facebook.katana", "com.facebook.orca", "com.twitter.android", "com.reddit.frontpage",
+                "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.linkedin.android", "com.instagram.barcelona",
+                "com.pinterest", "com.snapchat.android", "com.discord"]),
+            ("education", ["com.duolingo", "org.wikipedia", "com.ichi2.anki", "org.coursera.android", "com.udemy.android",
+                "org.khanacademy.android", "com.amazon.kindle", "md.obsidian"]),
+        };
+        foreach (var (key, list) in packages)
+        {
+            if (Scalar(c, "SELECT id FROM categories WHERE key = $k;", tx, ("$k", key)) is not long cat) continue;
+            foreach (var p in list)
+                Exec(c, "INSERT INTO rules(pattern, kind, category_id, is_user) SELECT $p, 'app', $c, 0 WHERE NOT EXISTS (SELECT 1 FROM rules WHERE pattern = $p AND kind = 'app');",
+                    tx, ("$p", p), ("$c", cat));
+        }
+        Exec(c, "PRAGMA user_version = 9;", tx);
         tx.Commit();
     }
 

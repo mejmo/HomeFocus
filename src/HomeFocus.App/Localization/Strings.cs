@@ -70,6 +70,17 @@ public static class Strings
         ["today.share"] = ("{0} · {1:0} % of active time", "{0} · {1:0} % aktívneho času"),
         ["today.nothing"] = ("nothing yet", "zatiaľ nič"),
         ["today.threshold"] = ("idle threshold {0:0} min", "prah nečinnosti {0:0} min"),
+        ["today.phoneSynced"] = ("{0}: synced {1}", "{0}: synchronizované {1}"),
+        ["today.phoneNever"] = ("{0}: not synced yet", "{0}: zatiaľ nesynchronizované"),
+        ["ago.now"] = ("just now", "práve teraz"),
+        ["ago.min"] = ("{0} min ago", "pred {0} min"),
+        ["ago.hours"] = ("{0} h ago", "pred {0} h"),
+        ["ago.date"] = ("on {0:d MMM}, {0:HH:mm}", "{0:d. MMM} o {0:HH:mm}"),
+        ["device.all"] = ("All", "Všetky"),
+        ["device.pc"] = ("PC", "PC"),
+        ["device.phone"] = ("Phone", "Telefón"),
+        ["device.filter"] = ("Devices", "Zariadenia"),
+        ["device.phoneTag"] = ("phone", "telefón"),
 
         // Overview
         ["report.title"] = ("Overview", "Prehľad"),

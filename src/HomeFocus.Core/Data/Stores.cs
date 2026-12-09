@@ -49,6 +49,47 @@ public sealed class ActivityStore(Database db) : IActivitySink
         return list;
     }
 
+    /// <summary>
+    /// Stores a batch received from another device in one transaction. Every record is attributed to
+    /// <paramref name="deviceId"/>; a record may only be updated by the device that created it.
+    /// Returns how many records were inserted or updated.
+    /// </summary>
+    public int ImportBatch(string deviceId, IReadOnlyList<ActivityRecord> records)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO activity_log(id, device_id, kind, app_key, display_name, category_id, start_utc, end_utc, duration_ms)
+            VALUES ($id, $dev, $kind, $key, $name, NULL, $s, $e, $d)
+            ON CONFLICT(id) DO UPDATE SET end_utc = $e, duration_ms = $d, display_name = $name
+                WHERE activity_log.device_id = $dev;
+            """;
+        var pId = cmd.Parameters.Add("$id", SqliteType.Text);
+        var pKind = cmd.Parameters.Add("$kind", SqliteType.Text);
+        var pKey = cmd.Parameters.Add("$key", SqliteType.Text);
+        var pName = cmd.Parameters.Add("$name", SqliteType.Text);
+        var pS = cmd.Parameters.Add("$s", SqliteType.Integer);
+        var pE = cmd.Parameters.Add("$e", SqliteType.Integer);
+        var pD = cmd.Parameters.Add("$d", SqliteType.Integer);
+        cmd.Parameters.AddWithValue("$dev", deviceId);
+        var count = 0;
+        foreach (var r in records)
+        {
+            pId.Value = r.Id;
+            pKind.Value = KindToText(r.Kind);
+            pKey.Value = r.AppKey;
+            pName.Value = r.DisplayName;
+            pS.Value = ToMs(r.StartUtc);
+            pE.Value = ToMs(r.EndUtc);
+            pD.Value = (long)r.Duration.TotalMilliseconds;
+            count += cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return count;
+    }
+
     public void DeleteAll()
     {
         using var c = db.Open();
@@ -151,6 +192,58 @@ public sealed class RuleStore(Database db)
         using var c = db.Open();
         Database.Exec(c, "DELETE FROM rules WHERE id = $id;", null, ("$id", id));
     }
+}
+
+public enum DeviceKind { Pc, Android }
+
+/// <summary>A device whose activity is in the log: this PC, or a paired phone.</summary>
+public sealed record Device(string Id, string Name, DeviceKind Kind, DateTime CreatedUtc, DateTime? PairedUtc, DateTime? LastSyncUtc, bool Revoked);
+
+public sealed class DeviceStore(Database db)
+{
+    public List<Device> GetAll()
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT id, name, kind, created_utc, paired_utc, last_sync_utc, revoked FROM devices ORDER BY created_utc;";
+        using var rd = cmd.ExecuteReader();
+        var list = new List<Device>();
+        while (rd.Read())
+            list.Add(new Device(rd.GetString(0), rd.GetString(1), TextToKind(rd.GetString(2)), ActivityStore.FromMs(rd.GetInt64(3)),
+                rd.IsDBNull(4) ? null : ActivityStore.FromMs(rd.GetInt64(4)), rd.IsDBNull(5) ? null : ActivityStore.FromMs(rd.GetInt64(5)),
+                rd.GetInt64(6) != 0));
+        return list;
+    }
+
+    /// <summary>Ids of every phone that ever synced, revoked ones included: their history stays in the reports.</summary>
+    public HashSet<string> PhoneIds() =>
+        GetAll().Where(d => d.Kind != DeviceKind.Pc).Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Adds a paired phone, or renames and re-activates one paired before.</summary>
+    public void AddPhone(string id, string name)
+    {
+        var now = ActivityStore.ToMs(DateTime.UtcNow);
+        using var c = db.Open();
+        Database.Exec(c, """
+            INSERT INTO devices(id, name, kind, created_utc, paired_utc) VALUES ($id, $n, 'android', $t, $t)
+            ON CONFLICT(id) DO UPDATE SET name = $n, paired_utc = $t, revoked = 0 WHERE devices.kind = 'android';
+            """, null, ("$id", id), ("$n", name), ("$t", now));
+    }
+
+    /// <summary>Unpairs a phone: its keys are wiped, its history stays.</summary>
+    public void Revoke(string id)
+    {
+        using var c = db.Open();
+        Database.Exec(c, "UPDATE devices SET revoked = 1, key_blob = NULL, key_prev_blob = NULL WHERE id = $id AND kind <> 'pc';", null, ("$id", id));
+    }
+
+    public void TouchSync(string id, DateTime utc)
+    {
+        using var c = db.Open();
+        Database.Exec(c, "UPDATE devices SET last_sync_utc = $t WHERE id = $id;", null, ("$t", ActivityStore.ToMs(utc)), ("$id", id));
+    }
+
+    internal static DeviceKind TextToKind(string s) => s == "android" ? DeviceKind.Android : DeviceKind.Pc;
 }
 
 public sealed class SettingsStore(Database db)

@@ -30,6 +30,7 @@ public sealed class AppServices : IDisposable
         Categories = new CategoryStore(Db);
         Rules = new RuleStore(Db);
         Settings = new SettingsStore(Db);
+        Devices = new DeviceStore(Db);
         DeviceId = Settings.DeviceId();
 
         ReloadLookups();
@@ -41,7 +42,7 @@ public sealed class AppServices : IDisposable
             IdleThreshold = TimeSpan.FromMinutes(Settings.GetInt(SettingKeys.IdleMinutes, 3)),
         };
         Tracking = new TrackingService(tracker);
-        Reports = new ReportService(Activities, () => Categorizer, () => Tracking.Current);
+        Reports = new ReportService(Activities, () => Categorizer, () => Tracking.Current, () => Devices.PhoneIds());
         Instance = this;
     }
 
@@ -50,6 +51,7 @@ public sealed class AppServices : IDisposable
     public CategoryStore Categories { get; }
     public RuleStore Rules { get; }
     public SettingsStore Settings { get; }
+    public DeviceStore Devices { get; }
     public TrackingService Tracking { get; }
     public ReportService Reports { get; }
     public string DeviceId { get; }
