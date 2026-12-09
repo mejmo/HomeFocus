@@ -1,4 +1,5 @@
 using System.Globalization;
+using HomeFocus.Core.Sync;
 using Microsoft.Data.Sqlite;
 
 namespace HomeFocus.Core.Data;
@@ -199,6 +200,9 @@ public enum DeviceKind { Pc, Android }
 /// <summary>A device whose activity is in the log: this PC, or a paired phone.</summary>
 public sealed record Device(string Id, string Name, DeviceKind Kind, DateTime CreatedUtc, DateTime? PairedUtc, DateTime? LastSyncUtc, bool Revoked);
 
+/// <summary>A phone's keys: the current one and, right after a key exchange, the previous one.</summary>
+public sealed record PhoneKeys(byte[] Current, byte[]? Previous, ulong LastSeq);
+
 public sealed class DeviceStore(Database db)
 {
     public List<Device> GetAll()
@@ -241,6 +245,78 @@ public sealed class DeviceStore(Database db)
     {
         using var c = db.Open();
         Database.Exec(c, "UPDATE devices SET last_sync_utc = $t WHERE id = $id;", null, ("$t", ActivityStore.ToMs(utc)), ("$id", id));
+    }
+
+    /// <summary>
+    /// Stores a phone that just paired, with its key (encrypted with DPAPI). A phone paired before starts over:
+    /// new key, sequence numbers from zero. False when the id belongs to this PC.
+    /// </summary>
+    public bool Pair(string id, string name, byte[] key)
+    {
+        var now = ActivityStore.ToMs(DateTime.UtcNow);
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        if (Database.Scalar(c, "SELECT kind FROM devices WHERE id = $id;", tx, ("$id", id)) is string kind && kind != "android") return false;
+        Database.Exec(c, """
+            INSERT INTO devices(id, name, kind, created_utc, paired_utc, key_blob) VALUES ($id, $n, 'android', $t, $t, $k)
+            ON CONFLICT(id) DO UPDATE SET name = $n, paired_utc = $t, revoked = 0, key_blob = $k, key_prev_blob = NULL,
+                key_epoch = 0, last_seq = 0;
+            """, tx, ("$id", id), ("$n", name), ("$t", now), ("$k", SecretProtector.Protect(key)));
+        tx.Commit();
+        return true;
+    }
+
+    /// <summary>The keys of a paired, not revoked phone; null otherwise.</summary>
+    public PhoneKeys? GetKeys(string id)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT key_blob, key_prev_blob, last_seq FROM devices WHERE id = $id AND kind = 'android' AND revoked = 0 AND key_blob IS NOT NULL;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var rd = cmd.ExecuteReader();
+        if (!rd.Read()) return null;
+        try
+        {
+            return new PhoneKeys(SecretProtector.Unprotect((byte[])rd[0]), rd.IsDBNull(1) ? null : SecretProtector.Unprotect((byte[])rd[1]),
+                (ulong)rd.GetInt64(2));
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return null; // protected for another Windows user: the phone has to pair again
+        }
+    }
+
+    /// <summary>Accepts a sequence number only if it is higher than every one before (replay protection; atomic).</summary>
+    public bool TryAdvanceSeq(string id, ulong seq)
+    {
+        if (seq == 0 || seq > long.MaxValue) return false;
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "UPDATE devices SET last_seq = $s WHERE id = $id AND kind = 'android' AND revoked = 0 AND last_seq < $s;";
+        cmd.Parameters.AddWithValue("$s", (long)seq);
+        cmd.Parameters.AddWithValue("$id", id);
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
+    /// <summary>
+    /// Switches a phone to a new key. When the exchange was made with the current key, that key is kept as the
+    /// previous one until the phone uses the new key (the response may have been lost); an exchange made with
+    /// the previous key keeps the previous key as it is.
+    /// </summary>
+    public void Rekey(string id, byte[] newKey, bool currentBecomesPrevious)
+    {
+        using var c = db.Open();
+        Database.Exec(c, currentBecomesPrevious
+                ? "UPDATE devices SET key_prev_blob = key_blob, key_blob = $k, key_epoch = key_epoch + 1 WHERE id = $id AND kind = 'android';"
+                : "UPDATE devices SET key_blob = $k, key_epoch = key_epoch + 1 WHERE id = $id AND kind = 'android';",
+            null, ("$k", SecretProtector.Protect(newKey)), ("$id", id));
+    }
+
+    /// <summary>The phone used its current key: the previous one is no longer needed.</summary>
+    public void DropPrevious(string id)
+    {
+        using var c = db.Open();
+        Database.Exec(c, "UPDATE devices SET key_prev_blob = NULL WHERE id = $id AND key_prev_blob IS NOT NULL;", null, ("$id", id));
     }
 
     internal static DeviceKind TextToKind(string s) => s == "android" ? DeviceKind.Android : DeviceKind.Pc;

@@ -3,6 +3,7 @@ using HomeFocus.Core;
 using HomeFocus.Core.Browser;
 using HomeFocus.Core.Data;
 using HomeFocus.Core.Reports;
+using HomeFocus.Core.Sync;
 using HomeFocus.Core.Tracking;
 
 namespace HomeFocus.App.Services;
@@ -78,6 +79,48 @@ public sealed class AppServices : IDisposable
         Bridge.Start();
     }
 
+    /// <summary>Pairing offers for phones (the QR code); one at a time.</summary>
+    public PairingManager PhonePairing { get; } = new();
+    public PhoneSyncServer? PhoneSync { get; private set; }
+    private MdnsAdvertiser? _mdns;
+    private System.Security.Cryptography.X509Certificates.X509Certificate2? _syncCert;
+
+    /// <summary>Raised on a background thread when a phone pairs, syncs or unpairs itself.</summary>
+    public event EventHandler? PhonesChanged;
+
+    /// <summary>The SHA-256 fingerprint of the sync certificate (for the QR code); null while phone sync is off.</summary>
+    public byte[]? SyncFingerprint => _syncCert is null ? null : SyncCertificate.Fingerprint(_syncCert);
+
+    /// <summary>Starts the LAN endpoint for paired phones and announces it via mDNS. Off unless the user turned phone sync on.</summary>
+    public bool StartPhoneSync()
+    {
+        if (PhoneSync?.IsListening == true) return true;
+        try { _syncCert ??= SyncCertificate.LoadOrCreate(SyncCertificate.DefaultPath); }
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Phone sync certificate: {ex.Message}");
+            return false;
+        }
+        PhoneSync = new PhoneSyncServer(_syncCert, Devices, Activities, PhonePairing, Environment.MachineName);
+        PhoneSync.Paired += (_, _) => PhonesChanged?.Invoke(this, EventArgs.Empty);
+        PhoneSync.Synced += (_, _) => PhonesChanged?.Invoke(this, EventArgs.Empty);
+        PhoneSync.Unpaired += _ => PhonesChanged?.Invoke(this, EventArgs.Empty);
+        PhoneSync.Start();
+        if (!PhoneSync.IsListening) return false;
+        _mdns = new MdnsAdvertiser();
+        _mdns.Start(PhoneSync.Port, DeviceId);
+        return true;
+    }
+
+    public void StopPhoneSync()
+    {
+        PhonePairing.Close();
+        _mdns?.Dispose();
+        _mdns = null;
+        PhoneSync?.Dispose();
+        PhoneSync = null;
+    }
+
     public Categorizer Categorizer => _categorizer!;
     public IReadOnlyList<CategoryInfo> CategoryList => _categories;
     public long FallbackCategoryId { get; private set; }
@@ -124,6 +167,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         Bridge?.Dispose();
+        StopPhoneSync();
         Ai?.Dispose();
         Sleep?.Dispose();
         Updates?.Dispose();
@@ -144,6 +188,7 @@ public static class SettingKeys
     public const string AiUrl = "ai_url";
     public const string AiModel = "ai_model";
     public const string UpdateCheck = "update_check";
+    public const string PhoneSync = "phone_sync";
     public const string SleepEnabled = "sleep_enabled";
     public const string SleepMinute = "sleep_minute"; // minutes after midnight
 }

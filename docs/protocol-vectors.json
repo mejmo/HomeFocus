@@ -1,0 +1,42 @@
+{
+  "note": "All binary values are lowercase hex. See docs/protocol.md.",
+  "pairing": {
+    "pcPrivate": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+    "pcPublic": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
+    "phonePrivate": "519b423d715f8b581f4fa8ee59f4771a5b44c8130b4e3eacca54a56dda72b464",
+    "phonePublic": "041ccbe91c075fc7f4f033bfa248db8fccd3565de94bbfb12f3c59ff46c271bf83ce4014c68811f9a21a1fdb2c0e6113e06db7ca93b7404e78dc7ccd5ca89a4ca9",
+    "code": "000102030405060708090a0b0c0d0e0f",
+    "deviceId": "phone-0123456789abcdef",
+    "sharedSecret": "874cc88baf56772eba61b4ccb240ed93d96f2345b346d0e7f9d58a3a555535d0",
+    "pairingKey": "8ac396a455b99ba10a2e413147b4e81ca96555993900a22f4bb3f6427a46dda9",
+    "phoneConfirm": "79d8fd4e839a9c310aba822a121e56e13988b4b836ceb4a9b8e526fb4e428fb9",
+    "pcConfirm": "435d33e53d295842668e6238e339db92c26750ee2cc2e8b3adcd734f56db5d37",
+    "keyPhoneToPc": "ece2be37f36cb083a901a07a82ecd95be04c1a5a82c6af3caf6aeaac012041c6",
+    "keyPcToPhone": "a47be7ef94e6251f979483da0666f4283d4dc7efdf8513b6c4ef6e6d34cfee84"
+  },
+  "request": {
+    "seq": 1,
+    "method": "POST",
+    "path": "/v1/sync",
+    "nonce": "a0a1a2a3a4a5a6a7a8a9aaab",
+    "plaintext": "{\u0022records\u0022:[{\u0022id\u0022:\u0022r1\u0022,\u0022app\u0022:\u0022com.whatsapp\u0022,\u0022name\u0022:\u0022WhatsApp\u0022,\u0022start\u0022:1765270000000,\u0022end\u0022:1765270420000}]}",
+    "sealed": "010000000000000001a0a1a2a3a4a5a6a7a8a9aaab4aed51df6b5e8277706a0f9496b3c7f693962dbcdbed8616fb236a65b147a56e0d4a8093112613ff14136a28299e77df8a099a11100b9091297024c6c86af2bbd7a2020616d2ce08369d8c3f7946a7c97c6361881f8a7023dd4cb091c14d18e7e0836070eff27d91e52ad88686f84cea1da20bd1c66c5b22303f"
+  },
+  "response": {
+    "seq": 1,
+    "method": "POST",
+    "path": "/v1/sync",
+    "nonce": "b0b1b2b3b4b5b6b7b8b9babb",
+    "plaintext": "{\u0022accepted\u0022:1,\u0022rejected\u0022:0,\u0022maxEnd\u0022:1765270420000,\u0022serverTime\u0022:1765270500000}",
+    "sealed": "010000000000000001b0b1b2b3b4b5b6b7b8b9babb5e53272b04ab8e12aac8e919a1c88144d0699f97ac2f2224db900a0b9cec14b0ccd1fe4aa4f44f3c09b5e83f02c4b8e593dcbaf9838cea5e1fc995212dd8512b907012aef9788e58e7b2992d92b651af76e6e8d913032ea92aa6d6191a"
+  },
+  "rekey": {
+    "currentKey": "8ac396a455b99ba10a2e413147b4e81ca96555993900a22f4bb3f6427a46dda9",
+    "pcPrivate": "0f56db78ca460b055c500064824bed999a25aaf48ebb519ac201537b85479813",
+    "pcPublic": "04e266ddfdc12668db30d4ca3e8f7749432c416044f2d2b8c10bf3d4012aeffa8abfa86404a2e9ffe67d47c587ef7a97a7f456b863b4d02cfc6928973ab5b1cb39",
+    "phonePrivate": "e283871239837e13b95f789e6e1af63bf61c918c992e62bca040d64cad1fc2ef",
+    "phonePublic": "0474ccd8a62fba0e667c50929a53f78c21b8ff0c3c737b0b40b1750b2302b0bde829074e21f3a0ef88b9efdf10d06aa4c295cc1671f758ca0e4cd108803d0f2614",
+    "sharedSecret": "fc62d7f4f4810c2e9af7917d5f5ef705c3400d7aefb4aa0bca0f4e96a9f21964",
+    "nextKey": "62f00a6eeb428b4533fefca110bf85fff01976c848b73acc455271ff0afcce70"
+  }
+}

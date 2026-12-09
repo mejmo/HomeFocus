@@ -54,6 +54,7 @@ public partial class App : Application
         FirstRun();
         _services.Tracking.Start();
         _services.StartBridge(browser => Dispatcher.InvokeAsync(() => ApproveBrowser(browser)).Task);
+        if (_services.Settings.GetBool(SettingKeys.PhoneSync, false)) _services.StartPhoneSync();
         _services.StartAi();
         _services.StartSleep();
         _services.StartUpdates();
